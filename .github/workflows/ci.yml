@@ -19,7 +19,7 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Restore dependencies
-        run: dotnet restore
+        run: dotnet restore Hvosty.slnx
 
       - name: Run tests
-        run: dotnet test --no-restore --verbosity normal
+        run: dotnet test Hvosty.slnx --no-restore --verbosity normal

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/Hvosty/Hvosty.csproj" />
+  <Project Path="tests/Hvosty.Tests/Hvosty.Tests.csproj" />
+</Solution>
