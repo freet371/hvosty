@@ -6,33 +6,34 @@ namespace Hvosty;
 /// <summary>
 /// Проверяет, обновляет ли том «Загрузок» NTFS-время доступа. Без этого сигнала
 /// «файл открывали» неразличим — тогда хвосты не показываем вовсе (не гадаем).
+/// Возвращает машиночитаемый код причины: текст подбирается локализацией (L10n.ProbeText).
 /// </summary>
 public static class AccessProbe
 {
-    public static (bool Reliable, string Note) Check(string downloadsPath)
+    public static (bool Reliable, string NoteCode) Check(string downloadsPath)
     {
         switch (QueryGlobalMode())
         {
             case Mode.Enabled:
-                return (true, "время доступа включено");
+                return (true, "enabled");
 
             case Mode.Disabled:
-                return (false, "время доступа отключено настройкой NTFS");
+                return (false, "disabled_ntfs");
 
             case Mode.SystemManaged:
             {
                 var volumeRoot = Path.GetPathRoot(Path.GetFullPath(downloadsPath))?.TrimEnd('\\', '/');
                 var systemRoot = (Environment.GetEnvironmentVariable("SystemDrive") ?? "C:").TrimEnd('\\', '/');
                 if (string.Equals(volumeRoot, systemRoot, StringComparison.OrdinalIgnoreCase))
-                    return (true, "системный том: время доступа обновляется");
+                    return (true, "system_volume");
 
-                return (false, "несистемный том: время доступа не обновляется");
+                return (false, "non_system_volume");
             }
 
             default:
                 // самый частый случай — системный том с включённым доступом.
                 // Ошибка в сторону «показать лишнее» маловероятна и поправима вручную
-                return (true, "режим NTFS неизвестен — считаем время доступа включённым");
+                return (true, "unknown");
         }
     }
 

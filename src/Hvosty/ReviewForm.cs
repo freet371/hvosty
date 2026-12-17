@@ -13,12 +13,10 @@ public enum ReviewAction
 
 /// <summary>
 /// Немодальное окно вечернего обзора: список хвостов и четыре действия по каждому.
-/// Решение по файлу принимается одним кликом — подтверждений нет.
+/// Решение по файлу принимается одним кликом — подтверждений нет. Тексты — из L10n.
 /// </summary>
 public sealed class ReviewForm : Form
 {
-    private static readonly CultureInfo s_numberCulture = CultureInfo.GetCultureInfo("ru-RU");
-
     private readonly Func<TailCandidate, ReviewAction, bool> _onAction;
     private readonly List<TailCandidate> _items;
     private readonly string? _warningNote;
@@ -48,7 +46,7 @@ public sealed class ReviewForm : Form
         _statusLabel.AutoSize = true;
         _statusLabel.Font = new Font(Font.FontFamily, 10F, FontStyle.Bold);
         _statusLabel.Location = new Point(16, 13);
-        _statusLabel.Text = _items.Count > 0 ? $"Хвостов: {_items.Count}" : "Хвостов нет";
+        _statusLabel.Text = _items.Count > 0 ? string.Format(L10n.T.StatusTails, _items.Count) : L10n.T.StatusNoTails;
 
         var header = new Panel { Dock = DockStyle.Top, Height = 44 };
         header.Controls.Add(_statusLabel);
@@ -123,17 +121,17 @@ public sealed class ReviewForm : Form
             Dock = DockStyle.Top,
             Height = 18,
             ForeColor = SystemColors.GrayText,
-            Text = $"{FormatSize(item.Snapshot.Size)} · скачан {FormatAge(item.Record.FirstSeenUtc)}",
+            Text = string.Format(L10n.T.SubtitleFormat, FormatSize(item.Snapshot.Size), FormatAge(item.Record.FirstSeenUtc)),
         };
 
         var textPanel = new Panel { Dock = DockStyle.Fill, Padding = new Padding(14, 9, 8, 0) };
         textPanel.Controls.Add(subtitle);
         textPanel.Controls.Add(name);
 
-        var open = MakeButton("Открыть", 88);
-        var trash = MakeButton("В корзину", 100);
-        var tomorrow = MakeButton("Завтра", 82);
-        var notTail = MakeButton("Не хвост", 92);
+        var open = MakeButton(L10n.T.BtnOpen, 88);
+        var trash = MakeButton(L10n.T.BtnTrash, 100);
+        var tomorrow = MakeButton(L10n.T.BtnTomorrow, 82);
+        var notTail = MakeButton(L10n.T.BtnNotTail, 92);
 
         var buttons = new Control[] { open, trash, tomorrow, notTail };
         open.Click += (_, _) => ActionChosen(row, item, ReviewAction.Open);
@@ -193,7 +191,7 @@ public sealed class ReviewForm : Form
         _items.RemoveAll(i => ReferenceEquals(i, item));
 
         if (_items.Count == 0) ShowEmptyMessage();
-        else _statusLabel.Text = $"Хвостов: {_items.Count}";
+        else _statusLabel.Text = string.Format(L10n.T.StatusTails, _items.Count);
     }
 
     private void ShowEmptyMessage()
@@ -205,8 +203,8 @@ public sealed class ReviewForm : Form
         }
 
         var emptyText = string.IsNullOrWhiteSpace(_warningNote)
-            ? "Все разобраны — хвостов больше нет 👌"
-            : "Проверка времени доступа отключена — список скрыт.";
+            ? L10n.T.EmptyAllDone
+            : L10n.T.EmptyBlocked;
 
         _listPanel.Controls.Add(new Label
         {
@@ -219,7 +217,7 @@ public sealed class ReviewForm : Form
             Font = new Font(Font.FontFamily, 11F),
         });
 
-        _statusLabel.Text = string.IsNullOrWhiteSpace(_warningNote) ? "Готово" : "Хвостов нет";
+        _statusLabel.Text = string.IsNullOrWhiteSpace(_warningNote) ? L10n.T.StatusReady : L10n.T.StatusNoTails;
     }
 
     private void ResizeRows()
@@ -237,44 +235,31 @@ public sealed class ReviewForm : Form
 
     private static string FormatSize(long bytes)
     {
-        if (bytes < 1024) return $"{bytes} Б";
+        if (bytes < 1024) return $"{bytes} {L10n.T.UnitBytes}";
 
         var value = bytes / 1024d;
-        var unit = "КБ";
+        var unit = L10n.T.UnitKB;
         if (value >= 1024)
         {
             value /= 1024d;
-            unit = "МБ";
+            unit = L10n.T.UnitMB;
         }
 
         if (value >= 1024)
         {
             value /= 1024d;
-            unit = "ГБ";
+            unit = L10n.T.UnitGB;
         }
 
-        return $"{value.ToString("0.#", s_numberCulture)} {unit}";
+        return $"{value.ToString("0.#", CultureInfo.InvariantCulture)} {unit}";
     }
 
     private static string FormatAge(DateTime firstSeenUtc)
     {
         var age = DateTime.UtcNow - firstSeenUtc;
-        if (age < TimeSpan.FromHours(48)) return "вчера";
+        if (age < TimeSpan.FromHours(48)) return L10n.T.AgeYesterday;
 
-        var days = (int)age.TotalDays;
-        return $"{days} {DaysWord(days)} назад";
-    }
-
-    private static string DaysWord(int days)
-    {
-        var tail = days % 100;
-        if (tail is >= 11 and <= 14) return "дней";
-
-        return (days % 10) switch
-        {
-            2 or 3 or 4 => "дня",
-            _ => "дней",
-        };
+        return L10n.T.DaysAgo((int)age.TotalDays);
     }
 
     protected override void Dispose(bool disposing)

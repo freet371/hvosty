@@ -31,6 +31,7 @@ internal static class Program
         ApplicationConfiguration.Initialize();
 
         var settings = AppSettings.Load(settingsPath);
+        L10n.Init(settings.Language);
         using var context = new AppContext(settings);
         context.Start(forceReview);
         Application.Run();

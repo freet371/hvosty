@@ -17,6 +17,10 @@ public sealed class AppContext : IDisposable
 
     private readonly NotifyIcon _tray;
     private readonly ToolStripMenuItem _autostartItem;
+    private readonly ToolStripMenuItem _showItem;
+    private readonly ToolStripMenuItem _exitItem;
+    private readonly ToolStripMenuItem _languageMenu;
+    private readonly ToolStripMenuItem _languageAutoItem;
     private readonly Icon _trayIcon;
 
     private readonly System.Windows.Forms.Timer _reviewTimer = new();
@@ -24,6 +28,7 @@ public sealed class AppContext : IDisposable
     private readonly System.Windows.Forms.Timer _startupTimer = new();
 
     private ReviewForm? _reviewForm;
+    private bool _reviewWasMissed;
     private bool _disposed;
 
     public AppContext(AppSettings settings)
@@ -35,28 +40,54 @@ public sealed class AppContext : IDisposable
 
         _trayIcon = CreateTrayIcon();
 
-        _autostartItem = new ToolStripMenuItem("Автозапуск с Windows")
+        _showItem = new ToolStripMenuItem(L10n.T.MenuShow);
+        _showItem.Click += (_, _) => ShowReview(force: true);
+
+        var currentCode = L10n.NormalizeCode(_settings.Language);
+
+        _languageMenu = new ToolStripMenuItem(L10n.T.MenuLanguage);
+        _languageAutoItem = new ToolStripMenuItem(L10n.T.MenuLanguageAuto)
+        {
+            Tag = "auto",
+            CheckOnClick = false,
+            Checked = currentCode == "auto",
+        };
+        _languageAutoItem.Click += (_, _) => SwitchLanguage("auto");
+        _languageMenu.DropDownItems.Add(_languageAutoItem);
+
+        foreach (var (code, nativeName) in L10n.SupportedLanguages)
+        {
+            if (code == "auto") continue;
+            var item = new ToolStripMenuItem(nativeName)
+            {
+                Tag = code,
+                CheckOnClick = false,
+                Checked = (code == currentCode),
+            };
+            item.Click += (_, _) => SwitchLanguage(code);
+            _languageMenu.DropDownItems.Add(item);
+        }
+
+        _autostartItem = new ToolStripMenuItem(L10n.T.MenuAutostart)
         {
             CheckOnClick = true,
             Checked = SafeIsAutostartEnabled(),
         };
         _autostartItem.Click += (_, _) => SafeSetAutostart(_autostartItem.Checked);
 
-        var showItem = new ToolStripMenuItem("Показать хвосты");
-        showItem.Click += (_, _) => ShowReview(force: true);
-
-        var exitItem = new ToolStripMenuItem("Выход");
-        exitItem.Click += (_, _) => ExitApp();
+        _exitItem = new ToolStripMenuItem(L10n.T.MenuExit);
+        _exitItem.Click += (_, _) => ExitApp();
 
         var menu = new ContextMenuStrip();
-        menu.Items.Add(showItem);
+        menu.Items.Add(_showItem);
+        menu.Items.Add(_languageMenu);
         menu.Items.Add(_autostartItem);
-        menu.Items.Add(exitItem);
+        menu.Items.Add(_exitItem);
 
         _tray = new NotifyIcon
         {
             Icon = _trayIcon,
-            Text = "Хвосты",
+            Text = L10n.T.AppName,
             ContextMenuStrip = menu,
             Visible = false,
         };
@@ -77,12 +108,51 @@ public sealed class AppContext : IDisposable
         };
     }
 
+    /// <summary>Переключает язык интерфейса в runtime и сохраняет выбор.</summary>
+    private void SwitchLanguage(string code)
+    {
+        _settings.Language = code;
+        try { _settings.Save(); } catch { }
+
+        L10n.Init(code);
+
+        // Обновляем тексты верхнего уровня
+        _showItem.Text = L10n.T.MenuShow;
+        _languageMenu.Text = L10n.T.MenuLanguage;
+        _autostartItem.Text = L10n.T.MenuAutostart;
+        _exitItem.Text = L10n.T.MenuExit;
+
+        // Текст пункта "auto"
+        _languageAutoItem.Text = L10n.T.MenuLanguageAuto;
+
+        // Тултип трея
+        _tray.Text = L10n.T.AppName;
+
+        // Обновляем галочки в подменю языка
+        var newCurrent = L10n.NormalizeCode(code);
+        foreach (ToolStripItem item in _languageMenu.DropDownItems)
+        {
+            if (item is ToolStripMenuItem menuItem && item.Tag is string tag)
+            {
+                menuItem.Checked = (tag == newCurrent);
+            }
+        }
+
+        // Если окно обзора открыто — переоткрываем с новым языком
+        if (_reviewForm is { IsDisposed: false })
+        {
+            var wasMissed = _reviewWasMissed;
+            _reviewForm.Close(); // закрываем старое перед созданием нового, чтобы не сработал Activate()
+            ShowReview(force: true, wasMissed);
+        }
+    }
+
     /// <summary>Запуск фоновой работы: проверка тома, иконка, первичный скан, таймеры.</summary>
     public void Start(bool forceReview)
     {
         var probe = AccessProbe.Check(_scanner.DownloadsPath);
         _scanner.AccessTrackingReliable = probe.Reliable;
-        _store.State.LastAccessProbeNote = probe.Note;
+        _store.State.LastAccessProbeNote = probe.NoteCode;
 
         _tray.Visible = true;
 
@@ -154,16 +224,15 @@ public sealed class AppContext : IDisposable
             return;
         }
 
-        var title = missed ? "Хвосты — обзор (за сегодня)" : "Хвосты — обзор";
+        var title = missed ? L10n.T.TitleReviewMissed : L10n.T.TitleReview;
         string? warningNote = null;
         if (!_scanner.AccessTrackingReliable)
         {
-            var note = string.IsNullOrWhiteSpace(_store.State.LastAccessProbeNote)
-                ? string.Empty
-                : $" ({_store.State.LastAccessProbeNote})";
-            warningNote = $"Windows не обновляет время доступа на этом диске{note} — «Хвосты» ничего не показывают, чтобы не ошибиться.";
+            var probeDetail = L10n.ProbeText(_store.State.LastAccessProbeNote ?? "unknown");
+            warningNote = string.Format(L10n.T.BannerTemplate, probeDetail);
         }
 
+        _reviewWasMissed = missed;
         var form = new ReviewForm(title, tails, OnReviewAction, _trayIcon, warningNote);
         form.FormClosed += (_, _) =>
         {

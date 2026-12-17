@@ -46,8 +46,15 @@ public sealed class StoreState
 /// <summary>Настройки приложения (settings.json).</summary>
 public sealed class AppSettings
 {
+    /// <summary>Путь к settings.json, из которого загружены настройки (нужен для Save).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string SettingsPath { get; internal set; } = AppDirs.DefaultSettingsPath;
+
     /// <summary>Время вечернего обзора, «ЧЧ:мм».</summary>
     public string ReviewTime { get; set; } = "18:00";
+
+    /// <summary>Язык интерфейса: "auto" (по языку Windows) или код из L10n.Catalog ("ru", "en", ...).</summary>
+    public string Language { get; set; } = "auto";
 
     /// <summary>Файл моложе этого возраста (часов) хвостом не считается.</summary>
     public double MinAgeHours { get; set; } = 24;
@@ -72,7 +79,11 @@ public sealed class AppSettings
             if (File.Exists(settingsPath))
             {
                 var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(settingsPath));
-                if (loaded is not null) return loaded;
+                if (loaded is not null)
+                {
+                    loaded.SettingsPath = settingsPath;
+                    return loaded;
+                }
             }
         }
         catch
@@ -80,12 +91,10 @@ public sealed class AppSettings
             // повреждённые настройки — работаем с умолчаниями
         }
 
-        var defaults = new AppSettings();
+        var defaults = new AppSettings { SettingsPath = settingsPath };
         try
         {
-            var dir = Path.GetDirectoryName(settingsPath);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            File.WriteAllText(settingsPath, JsonSerializer.Serialize(defaults, s_jsonOptions));
+            defaults.Save();
         }
         catch
         {
@@ -93,6 +102,13 @@ public sealed class AppSettings
         }
 
         return defaults;
+    }
+
+    public void Save()
+    {
+        var dir = Path.GetDirectoryName(SettingsPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        File.WriteAllText(SettingsPath, JsonSerializer.Serialize(this, s_jsonOptions));
     }
 
     private static readonly JsonSerializerOptions s_jsonOptions = new() { WriteIndented = true };

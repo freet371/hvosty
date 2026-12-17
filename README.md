@@ -1,3 +1,5 @@
+**Языки:** **Русский** · [English](README.en.md) · [Español](README.es.md) · [Português (BR)](README.pt-BR.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
+
 # Хвосты
 
 Фоновая программа для Windows, которая напоминает о файлах, брошенных на полпути:
@@ -11,6 +13,7 @@
 
 Принцип: лучше пропустить настоящий хвост, чем показать лишний.
 Все данные — только на этом компьютере (`%LOCALAPPDATA%\Hvosty`), никуда не отправляются.
+Интерфейс доступен на 10 языках и выбирается автоматически по языку Windows.
 
 ## Как отличить хвост
 
@@ -29,7 +32,8 @@ dotnet test
 dotnet publish src/Hvosty/Hvosty.csproj -c Release -o publish
 ```
 
-Готовый файл: `publish/Hvosty.exe` (single-file, без установки).
+Готовый файл: `publish/Hvosty.exe` (single-file, без установки) — или скачайте его
+со страницы [релизов](https://github.com/freet371/hvosty/releases) (v0.2.0 и новее).
 
 ## Запуск
 
@@ -41,6 +45,9 @@ Hvosty.exe --settings <путь>  — использовать другой фа
 
 Настройки: `%LOCALAPPDATA%\Hvosty\settings.json` (время обзора, пороги возраста).
 Автозапуск включается галочкой в меню иконки в трее.
+Язык интерфейса: `"Language": "auto"` по умолчанию — определяется по языку Windows;
+можно указать явно: ru, en, es, pt-BR, fr, de, it, tr, zh-CN, ja.
+Язык можно переключить прямо в меню иконки в трее → **Язык** (меняется сразу, без перезапуска).
 
 ## E2E-проверка на тестовой папке
 
